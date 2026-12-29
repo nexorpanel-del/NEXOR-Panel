@@ -19,7 +19,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.content.SharedPreferences;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -30,7 +29,6 @@ import java.net.URL;
 public class NexorPanelLoginActivity extends Activity {
     private static final String BASE = "https://avzhtjepwagxqnfzsmsv.supabase.co";
     private static final String KEY = "sb_publishable_T1-Uh474q3pUBIYExjLRtQ_jwzt7fyW";
-    private static final String PREFS = "nexor_panel_session";
     private EditText usernameInput, passwordInput;
     private TextView statusView;
     private Button loginButton, logoutButton;
@@ -44,12 +42,7 @@ public class NexorPanelLoginActivity extends Activity {
         super.onCreate(savedInstanceState);
         deviceId = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
         buildUi();
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        accessToken = prefs.getString("token", "");
-        if (accessToken.length() > 0) {
-            setStatus("ذخیره‌شده؛ در حال بررسی دسترسی...");
-            sendHeartbeat(true);
-        }
+        setStatus("برای ورود، نام کاربری و رمز عبور را وارد کنید.");
     }
 
     private void buildUi() {
@@ -112,7 +105,6 @@ public class NexorPanelLoginActivity extends Activity {
                 stopHeartbeat();
                 if (accessToken.length() > 0) new OfflineTask(accessToken, deviceId).execute();
                 accessToken = "";
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("token").apply();
                 setStatus("از حساب خارج شدید.");
             }
         });
@@ -206,13 +198,11 @@ public class NexorPanelLoginActivity extends Activity {
             loginButton.setEnabled(true);
             if ("OK".equals(result)) {
                 accessToken = token;
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("token", token).apply();
                 passwordInput.setText("");
                 setStatus("ورود موفق؛ دستگاه تأیید شد.");
                 startHeartbeat();
             } else {
                 accessToken = "";
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("token").apply();
                 setStatus("ورود ناموفق: " + result);
             }
         }
@@ -229,7 +219,6 @@ public class NexorPanelLoginActivity extends Activity {
             if (!"OK".equals(result)) {
                 stopHeartbeat();
                 accessToken = "";
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("token").apply();
                 setStatus("اتصال/دسترسی رد شد: " + result);
             } else {
                 setStatus("متصل و فعال • بررسی دوره‌ای انجام می‌شود.");
