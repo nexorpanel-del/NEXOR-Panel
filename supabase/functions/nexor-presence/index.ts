@@ -1,0 +1,20 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+const cors={ "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods":"POST, OPTIONS" };
+const out=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...cors,"Content-Type":"application/json"}});
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return out({error:"POST required"},405);
+ const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ const auth=req.headers.get("Authorization")||"",client=createClient(url,anon,{global:{headers:{Authorization:auth}}});
+ const {data:{user},error}=await client.auth.getUser();if(error||!user)return out({error:"Sign in required"},401);
+ const body=await req.json().catch(()=>({})),device=String(body.device_id||"").trim(),online=body.online!==false;
+ if(device.length<8||device.length>128)return out({error:"Invalid device ID"},400);
+ const admin=createClient(url,secret);
+ const {data:record,error:lookup}=await admin.from("panel_users").select("id,device_id,enabled").eq("auth_user_id",user.id).maybeSingle();
+ if(lookup||!record)return out({error:"No panel account linked"},403);
+ if(!record.enabled)return out({error:"Account disabled"},403);
+ if(record.device_id!==device)return out({error:"Device ID mismatch"},403);
+ const {error:updateError}=await admin.from("panel_users").update({is_online:online,last_seen:new Date().toISOString()}).eq("id",record.id);
+ if(updateError)return out({error:updateError.message},400);
+ return out({success:true,online});
+});
